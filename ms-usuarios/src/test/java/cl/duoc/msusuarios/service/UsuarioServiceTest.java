@@ -1,9 +1,14 @@
 package cl.duoc.msusuarios.service;
 
+import cl.duoc.msusuarios.dto.ActualizarPerfilRequest;
+import cl.duoc.msusuarios.dto.CodigoRecuperacionResponse;
 import cl.duoc.msusuarios.dto.LoginRequest;
 import cl.duoc.msusuarios.dto.RegistroRequest;
+import cl.duoc.msusuarios.dto.RestablecerPasswordRequest;
+import cl.duoc.msusuarios.dto.SolicitarCodigoRequest;
 import cl.duoc.msusuarios.dto.UsuarioResponse;
 import cl.duoc.msusuarios.exception.CredencialesInvalidasException;
+import cl.duoc.msusuarios.exception.RecursoNoEncontradoException;
 import cl.duoc.msusuarios.exception.ReglaNegocioException;
 import cl.duoc.msusuarios.model.Rol;
 import cl.duoc.msusuarios.model.Usuario;
@@ -17,6 +22,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -104,5 +110,68 @@ class UsuarioServiceTest {
         assertThrows(ReglaNegocioException.class,
                 () -> service.registrar(new RegistroRequest("Otro", "admin@kaiju.cl", "secreta1", Rol.VENDEDOR)));
         verify(repository, never()).save(any());
+    }
+
+    @Test
+    void actualizarPerfil_cambiaNombreYCorreo() {
+        when(repository.findById(1L)).thenReturn(Optional.of(admin));
+        when(repository.existsByEmail("jefa@kaiju.cl")).thenReturn(false);
+        when(repository.save(any(Usuario.class))).thenAnswer(invocacion -> invocacion.getArgument(0));
+
+        UsuarioResponse respuesta = service.actualizarPerfil(1L,
+                new ActualizarPerfilRequest("Jefa Kaiju", " Jefa@Kaiju.cl ", null, null));
+
+        assertEquals("Jefa Kaiju", respuesta.nombre());
+        assertEquals("jefa@kaiju.cl", respuesta.email());
+    }
+
+    @Test
+    void actualizarPerfil_conPasswordActualIncorrecta_lanzaErrorYNoGuarda() {
+        when(repository.findById(1L)).thenReturn(Optional.of(admin));
+
+        assertThrows(ReglaNegocioException.class, () -> service.actualizarPerfil(1L,
+                new ActualizarPerfilRequest("Administrador Kaiju", "admin@kaiju.cl", "otra", "nueva123")));
+        verify(repository, never()).save(any(Usuario.class));
+    }
+
+    @Test
+    void actualizarPerfil_deUsuarioInexistente_lanzaNoEncontrado() {
+        when(repository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThrows(RecursoNoEncontradoException.class, () -> service.actualizarPerfil(99L,
+                new ActualizarPerfilRequest("Nadie", "nadie@kaiju.cl", null, null)));
+    }
+
+    @Test
+    void recuperar_generaCodigoDe6DigitosYGuardaSoloSuHash() {
+        when(repository.findByEmail("admin@kaiju.cl")).thenReturn(Optional.of(admin));
+
+        CodigoRecuperacionResponse respuesta = service.solicitarCodigo(new SolicitarCodigoRequest("admin@kaiju.cl"));
+
+        assertTrue(respuesta.codigoDemo().matches("[0-9]{6}"));
+        assertNotEquals(respuesta.codigoDemo(), admin.getCodigoRecuperacionHash());
+        assertTrue(passwordEncoder.matches(respuesta.codigoDemo(), admin.getCodigoRecuperacionHash()));
+    }
+
+    @Test
+    void restablecer_conCodigoCorrecto_cambiaLaPassword() {
+        admin.setCodigoRecuperacionHash(passwordEncoder.encode("123456"));
+        admin.setCodigoRecuperacionVence(LocalDateTime.now().plusMinutes(5));
+        when(repository.findByEmail("admin@kaiju.cl")).thenReturn(Optional.of(admin));
+
+        service.restablecerPassword(new RestablecerPasswordRequest("admin@kaiju.cl", "123456", "nueva123"));
+
+        assertTrue(passwordEncoder.matches("nueva123", admin.getPasswordHash()));
+        assertEquals(null, admin.getCodigoRecuperacionHash());
+    }
+
+    @Test
+    void restablecer_conCodigoVencido_lanzaError() {
+        admin.setCodigoRecuperacionHash(passwordEncoder.encode("123456"));
+        admin.setCodigoRecuperacionVence(LocalDateTime.now().minusMinutes(1));
+        when(repository.findByEmail("admin@kaiju.cl")).thenReturn(Optional.of(admin));
+
+        assertThrows(ReglaNegocioException.class, () -> service.restablecerPassword(
+                new RestablecerPasswordRequest("admin@kaiju.cl", "123456", "nueva123")));
     }
 }

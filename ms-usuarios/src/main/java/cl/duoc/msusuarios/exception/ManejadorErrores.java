@@ -19,6 +19,11 @@ public class ManejadorErrores {
         return respuesta(HttpStatus.UNAUTHORIZED, e.getMessage(), null);
     }
 
+    @ExceptionHandler(RecursoNoEncontradoException.class)
+    public ResponseEntity<Map<String, Object>> noEncontrado(RecursoNoEncontradoException e) {
+        return respuesta(HttpStatus.NOT_FOUND, e.getMessage(), null);
+    }
+
     @ExceptionHandler(ReglaNegocioException.class)
     public ResponseEntity<Map<String, Object>> reglaNegocio(ReglaNegocioException e) {
         return respuesta(HttpStatus.CONFLICT, e.getMessage(), null);

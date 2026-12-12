@@ -1,5 +1,7 @@
 package cl.duoc.msusuarios.model;
 
+import java.time.LocalDateTime;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -25,8 +27,16 @@ public class Usuario {
     // Nunca se guarda la contraseña real: solo su hash BCrypt
     private String passwordHash;
 
+    // Se guarda como texto (VARCHAR) para poder agregar roles nuevos sin rehacer la base
     @Enumerated(EnumType.STRING)
+    @Column(columnDefinition = "varchar(30)")
     private Rol rol;
+
+    // Recuperación de contraseña: código de 6 dígitos que vence a los 10 minutos.
+    // Se guarda solo el hash del código, igual que con la contraseña.
+    private String codigoRecuperacionHash;
+
+    private LocalDateTime codigoRecuperacionVence;
 
     public Usuario() {
     }
@@ -52,4 +62,10 @@ public class Usuario {
 
     public Rol getRol() { return rol; }
     public void setRol(Rol rol) { this.rol = rol; }
+
+    public String getCodigoRecuperacionHash() { return codigoRecuperacionHash; }
+    public void setCodigoRecuperacionHash(String codigoRecuperacionHash) { this.codigoRecuperacionHash = codigoRecuperacionHash; }
+
+    public LocalDateTime getCodigoRecuperacionVence() { return codigoRecuperacionVence; }
+    public void setCodigoRecuperacionVence(LocalDateTime codigoRecuperacionVence) { this.codigoRecuperacionVence = codigoRecuperacionVence; }
 }

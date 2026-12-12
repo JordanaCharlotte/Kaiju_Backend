@@ -4,5 +4,6 @@ package cl.duoc.msusuarios.model;
 public enum Rol {
     ADMINISTRADOR,
     VENDEDOR,
-    ENCARGADO_INVENTARIO
+    ENCARGADO_INVENTARIO,
+    AUDITOR          // solo consulta: ve inventario, historial y alertas, no modifica nada
 }
