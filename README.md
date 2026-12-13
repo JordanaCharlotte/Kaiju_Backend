@@ -1,7 +1,7 @@
 # Kaiju Backend
 
 Backend de **Kaiju Inventory**, la app Android para la gestión y trazabilidad del inventario de Kaiju.
-Evaluación Parcial 3 de Desarrollo de Aplicaciones Móviles (DSY1105) · Duoc UC San Bernardo.
+Evaluación Final Transversal de Desarrollo de Aplicaciones Móviles (DSY1105) · Duoc UC San Bernardo.
 
 **Integrantes:** Jordana Vásquez y Davis Monsalvez (Grupo 12)
 
@@ -26,7 +26,7 @@ App Android
    └──────────────► ms-movimientos (puerto 8082)  ── H2: movimientos-db
 ```
 
-- **ms-usuarios:** inicio de sesión y usuarios, con contraseñas cifradas con BCrypt.
+- **ms-usuarios:** inicio de sesión, registro, recuperación de contraseña y modificación de perfil, con 4 roles y contraseñas cifradas con BCrypt.
 - **ms-productos:** CRUD del catálogo de productos y control del stock.
 - **ms-movimientos:** registra entradas, salidas y ventas (trazabilidad). Al registrar un movimiento llama a `ms-productos` para validar y actualizar el stock.
 
@@ -74,13 +74,14 @@ $env:JAVA_HOME="C:\Program Files\Android\Android Studio\jbr"
 
 Para apagar un microservicio se presiona **Ctrl + C** en su terminal.
 
-La primera vez que se ejecutan, `ms-productos` carga 12 productos ficticios de Kaiju y `ms-usuarios` crea tres usuarios de prueba (uno por perfil del caso):
+La primera vez que se ejecutan, `ms-productos` carga 12 productos ficticios de Kaiju y `ms-usuarios` crea cuatro usuarios de prueba (uno por rol):
 
 | Correo | Contraseña | Rol |
 |---|---|---|
 | admin@kaiju.cl | admin123 | ADMINISTRADOR |
 | vendedor@kaiju.cl | vendedor123 | VENDEDOR |
 | inventario@kaiju.cl | inventario123 | ENCARGADO_INVENTARIO |
+| auditor@kaiju.cl | auditor123 | AUDITOR (solo consulta) |
 
 Desde el emulador de Android, el PC se alcanza con la IP `10.0.2.2` (por ejemplo `http://10.0.2.2:8081/api/productos`). Desde un celular real se usa la IP del PC en la red Wi-Fi.
 
@@ -93,6 +94,9 @@ Desde el emulador de Android, el PC se alcanza con la IP `10.0.2.2` (por ejemplo
 | POST | `/api/auth/login` | Inicia sesión; devuelve el usuario sin la contraseña | 200 / 400 / 401 |
 | GET | `/api/usuarios` | Lista los usuarios (sin contraseñas) | 200 |
 | POST | `/api/usuarios` | Crea un usuario (contraseña mínima de 6 caracteres) | 201 / 400 / 409 |
+| PUT | `/api/usuarios/{id}` | Modifica nombre, correo y, si se envía la contraseña actual correcta, la contraseña | 200 / 400 / 404 / 409 |
+| POST | `/api/auth/recuperar` | Paso 1: genera un código de 6 dígitos que vence en 10 minutos (solo se guarda su hash) | 200 / 404 |
+| POST | `/api/auth/restablecer` | Paso 2: valida el código y guarda la contraseña nueva | 200 / 400 / 404 / 409 |
 
 ```json
 {
@@ -169,7 +173,9 @@ Todos los errores responden en JSON con un mensaje en español:
 - El nombre, la categoría, el precio (mayor a 0), el stock y el stock mínimo (no negativos) son obligatorios.
 - El código de barra es opcional, pero si se ingresa debe tener entre 6 y 20 dígitos y no puede repetirse.
 - Una salida o venta no puede dejar el stock en negativo.
-- Las contraseñas nunca se guardan ni se devuelven: solo se guarda su hash BCrypt.
+- Las contraseñas nunca se guardan ni se devuelven: solo se guarda su hash BCrypt. Lo mismo con el código de recuperación.
+- Para cambiar la contraseña desde el perfil se debe enviar la contraseña actual correcta.
+- Hay 4 roles: ADMINISTRADOR, ENCARGADO_INVENTARIO, VENDEDOR y AUDITOR.
 - El correo no puede repetirse y se guarda en minúsculas.
 - Cada movimiento guarda la fecha y el nombre del producto, para mantener el historial aunque el producto cambie.
 
@@ -194,10 +200,12 @@ cd ms-productos
 .\mvnw.cmd test
 ```
 
+En total son 24 pruebas: 13 en ms-usuarios, 7 en ms-productos y 4 en ms-movimientos.
+
 | Microservicio | Qué se prueba |
 |---|---|
 | ms-productos | Buscar por id (existente e inexistente), código de barra repetido, código vacío, sumar stock y no permitir stock negativo |
-| ms-usuarios | Login correcto, correo con mayúsculas o espacios, contraseña incorrecta, correo inexistente, contraseña guardada cifrada y correo repetido |
+| ms-usuarios | Login correcto, correo con mayúsculas o espacios, contraseña incorrecta, correo inexistente, contraseña guardada cifrada, correo repetido, modificar perfil, contraseña actual incorrecta, código de recuperación de 6 dígitos guardado como hash, código correcto y código vencido |
 | ms-movimientos | Una entrada suma stock, una venta lo resta y una venta mayor al stock disponible se rechaza sin guardar nada |
 
 ## API externa
